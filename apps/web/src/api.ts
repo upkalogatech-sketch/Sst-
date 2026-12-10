@@ -4,14 +4,25 @@ export class ApiError extends Error {
   constructor(public status: number, public code: string) { super(code); }
 }
 
-let token: string | null = sessionStorage.getItem('token');
+export const DEMO = import.meta.env.VITE_DEMO === '1';
+const store = (() => { try { return DEMO ? null : sessionStorage; } catch { return null; } })();
+let token: string | null = store?.getItem('token') ?? null;
 export const setToken = (t: string | null) => {
   token = t;
-  if (t) sessionStorage.setItem('token', t); else sessionStorage.removeItem('token');
+  if (t) store?.setItem('token', t); else store?.removeItem('token');
 };
+
+// Link absoluto para um caminho de convite (/convite/... ou #convite-... na demonstração).
+export const inviteUrl = (p: string) => (p.startsWith('#') ? location.href.split('#')[0] + p : location.origin + p);
 export const hasToken = () => !!token;
 
 export async function api<T>(path: string, opts: { tenant?: string; method?: string; body?: unknown } = {}): Promise<T> {
+  if (DEMO) {
+    const { demoFetch } = await import('./demo');
+    const r = await demoFetch(path, opts.method ?? 'GET', opts.body, token, opts.tenant ?? null);
+    if (!r.ok) throw new ApiError(r.status, r.data.error);
+    return r.data as T;
+  }
   const res = await fetch(`/api${path}`, {
     method: opts.method ?? 'GET',
     headers: {

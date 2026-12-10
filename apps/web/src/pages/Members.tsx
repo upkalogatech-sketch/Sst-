@@ -1,6 +1,6 @@
 // Usuários e acessos: membros, convites, revogação e escopo de empresas.
 import { useState } from 'react';
-import { api, fmtDate, ROLE_LABEL, type Company, type Me, type Membership, type Role } from '../api';
+import { api, DEMO, inviteUrl, fmtDate, ROLE_LABEL, type Company, type Me, type Membership, type Role } from '../api';
 import { FormError, Modal, PageHead, Status, Tabs, useLoad, useSubmit } from '../ui';
 
 type Member = { id: string; name: string; email: string; role: Role; status: string; company_ids: string[] };
@@ -89,7 +89,7 @@ function InviteModal({ m, companies, onClose }: { m: Membership; companies: Comp
     e.preventDefault();
     s.run(async () => {
       const r = await api<{ acceptPath: string }>('/invitations', { tenant: m.tenant_id, method: 'POST', body: { email, role, companyIds } });
-      setLink(`${location.origin}${r.acceptPath}`);
+      setLink(inviteUrl(r.acceptPath));
     });
   };
   return (
@@ -101,6 +101,7 @@ function InviteModal({ m, companies, onClose }: { m: Membership; companies: Comp
           <p className="sub">O envio automático por e-mail será habilitado quando um provedor de e-mail for configurado.</p>
           <div className="form-actions">
             <button className="btn" onClick={() => { navigator.clipboard.writeText(link); setCopied(true); }}>{copied ? 'Copiado ✓' : 'Copiar link'}</button>
+            {DEMO && <button className="btn" onClick={() => { location.hash = link.split('#')[1]; }}>Abrir convite aqui</button>}
             <button className="btn primary" onClick={onClose}>Concluir</button>
           </div>
         </div>

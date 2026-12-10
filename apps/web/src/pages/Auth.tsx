@@ -1,9 +1,9 @@
 // Login (e-mail e senha) e aceite de convite.
 import { useState } from 'react';
-import { api, ApiError, errorMessage, hasToken, ROLE_LABEL, setToken, type Role } from '../api';
+import { api, ApiError, DEMO, errorMessage, hasToken, ROLE_LABEL, setToken, type Role } from '../api';
 import { FormError, useLoad, useSubmit } from '../ui';
 
-const DEMO = [
+const DEMO_USERS = [
   ['ana@alfa.test', 'Ana — admin da Alfa Segurança'],
   ['bruno@beta.test', 'Bruno — admin da Beta Consultoria'],
   ['carla@metalurgica.test', 'Carla — portal cliente (Metalúrgica)'],
@@ -46,11 +46,11 @@ export function Login({ onLogin }: { onLogin: () => void }) {
           <button className="btn primary" disabled={s.busy}>{s.busy ? 'Entrando…' : 'Entrar'}</button>
         </form>
         {!devOff && (
-          <details className="demo-box">
+          <details className="demo-box" open={DEMO}>
             <summary>Usuários de demonstração (desenvolvimento)</summary>
-            <p className="sub">Dados fictícios. Senha de todos: <code>demo-senha-123</code>. Só funciona com <code>ENABLE_DEV_LOGIN=true</code>.</p>
+            <p className="sub">Dados fictícios. Senha de todos: <code>demo-senha-123</code>. {DEMO ? 'Clique para entrar.' : <>Só funciona com <code>ENABLE_DEV_LOGIN=true</code>.</>}</p>
             <div className="demo">
-              {DEMO.map(([em, label]) => <button key={em} type="button" className="btn" onClick={() => dev(em)}>{label}<br /><small style={{ color: 'var(--muted)' }}>{em}</small></button>)}
+              {DEMO_USERS.map(([em, label]) => <button key={em} type="button" className="btn" onClick={() => dev(em)}>{label}<br /><small style={{ color: 'var(--muted)' }}>{em}</small></button>)}
             </div>
           </details>
         )}

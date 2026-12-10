@@ -128,3 +128,5 @@ code { background: #eef2f7; padding: 1px 5px; border-radius: 5px; font-size: 12.
   .ctx-role { display: none; }
   .row-actions { text-align: left; }
 }
+.demo-banner { background: #fff1e5; color: #7a3d06; border-bottom: 1px solid #fed7aa; padding: 8px 16px; font-size: 13px; text-align: center; position: relative; z-index: 20; }
+.demo-banner + .login { min-height: calc(100vh - 38px); }

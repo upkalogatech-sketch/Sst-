@@ -69,7 +69,9 @@ export function accessRoutes(app: FastifyInstance, ctx: Ctx) {
     const hash = body.password ? await hashPassword(body.password) : null;
     const uid = (await pool.query<{ id: string }>('SELECT app.accept_invitation($1, $2, $3, $4) AS id',
       [sha256(token), body.name ?? null, hash, req.userId ?? null])).rows[0].id;
-    return { token: req.userId ? undefined : await startSession(uid) };
+    // Conta nova criada pelo convite: abre sessão para ela, mesmo que outra
+    // pessoa estivesse logada neste navegador.
+    return { token: uid === req.userId ? undefined : await startSession(uid) };
   });
 
   // ---------------------------------------------------------------- gestão (admin da consultoria)

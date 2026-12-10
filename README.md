@@ -26,6 +26,14 @@ npm test                # testes de isolamento (precisa do banco com seed)
 ```
 Rollback da última migração: `npm run db:down` (destrutivo — faça backup).
 
+## Demonstração sem servidor
+`VITE_DEMO=1 npx -w apps/web vite build --base ./ --outDir dist-demo` gera uma versão só de navegador, com um backend simulado em memória (`apps/web/src/demo.ts`):
+- usa dados fictícios, que são apagados ao recarregar a página;
+- cada aba tem seus próprios dados;
+- as regras de acesso são reproduzidas para apresentação, mas **não têm segurança real**.
+
+Serve para mostrar o produto. Não substitui a API.
+
 ## Modelo de segurança
 - **Papéis do Postgres:**
   - `prospecta_owner` é dono das tabelas e só roda migrações.
@@ -62,7 +70,7 @@ Rollback da última migração: `npm run db:down` (destrutivo — faça backup).
 ## Testes
 | Comando | O que cobre | Resultado |
 |---|---|---|
-| `npm test` | 46 testes da API contra PostgreSQL 16 real: isolamento entre tenants e clientes, sessões, convites, revogação, escopos, EPI (com concorrência), limites (com concorrência), suspensão, superadmin | **46 de 46 passam**; também passam rodando de novo sobre o mesmo banco |
+| `npm test` | 47 testes da API contra PostgreSQL 16 real: isolamento entre tenants e clientes, sessões, convites, revogação, escopos, EPI (com concorrência), limites (com concorrência), suspensão, superadmin | **47 de 47 passam**; também passam rodando de novo sobre o mesmo banco |
 | `node scripts/e2e.cjs [pasta]` | Navegador (Playwright), desktop e mobile: login, entrega de EPI com assinatura, convite e aceite, revogação, onboarding pelo superadmin, mobile sem rolagem horizontal | **Todos os fluxos passam**, sem erros no console; 4 de 4 execuções seguidas |
 
 O E2E precisa da API (com `ENABLE_DEV_LOGIN=true`) e do frontend rodando, depois de `npm run db:reset`. As screenshots ficam em `docs/screenshots`.

@@ -1,7 +1,7 @@
 // Painel do superadmin: consultorias, planos e auditoria.
 // Mostra só cadastro e contagens; nunca dados internos das consultorias.
-import { useState } from 'react';
-import { api, fmtDate, fmtDateTime } from '../api';
+import { useEffect, useState } from 'react';
+import { api, DEMO, inviteUrl, fmtDate, fmtDateTime } from '../api';
 import { FormError, Metric, Modal, PageHead, Status, useLoad, useSubmit } from '../ui';
 import { STATUS_SUB } from './Tenant';
 
@@ -52,13 +52,15 @@ export function PlatformTenants() {
 function NewTenant({ plans, onClose }: { plans: Plan[]; onClose: () => void }) {
   const [name, setName] = useState(''); const [slug, setSlug] = useState(''); const [planId, setPlanId] = useState(plans[0]?.id ?? '');
   const [adminEmail, setAdminEmail] = useState(''); const [link, setLink] = useState('');
+  // Os planos podem chegar depois de o modal abrir: escolhe o primeiro assim que chegarem.
+  useEffect(() => { if (!planId && plans[0]) setPlanId(plans[0].id); }, [plans, planId]);
   const s = useSubmit();
   const autoSlug = (v: string) => v.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 63);
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     s.run(async () => {
       const r = await api<{ adminInvitePath: string }>('/platform/tenants', { method: 'POST', body: { name, slug, planId, adminEmail } });
-      setLink(`${location.origin}${r.adminInvitePath}`);
+      setLink(inviteUrl(r.adminInvitePath));
     });
   };
   return (
@@ -68,13 +70,14 @@ function NewTenant({ plans, onClose }: { plans: Plan[]; onClose: () => void }) {
           <p>Consultoria criada em <strong>implantação</strong>, com assinatura em teste. Envie este link para <strong>{adminEmail}</strong>, que será o administrador:</p>
           <input readOnly value={link} onFocus={(e) => e.target.select()} aria-label="Link do convite do administrador" />
           <p className="sub">O link vale 7 dias e não será exibido de novo.</p>
-          <div className="form-actions"><button className="btn" onClick={() => navigator.clipboard.writeText(link)}>Copiar link</button><button className="btn primary" onClick={onClose}>Concluir</button></div>
+          <div className="form-actions"><button className="btn" onClick={() => navigator.clipboard.writeText(link)}>Copiar link</button>{DEMO && <button className="btn" onClick={() => { location.hash = link.split('#')[1]; }}>Abrir convite aqui</button>}
+            <button className="btn primary" onClick={onClose}>Concluir</button></div>
         </div>
       ) : (
         <form className="form" onSubmit={submit}>
           <label>Nome da consultoria<input required minLength={2} value={name} onChange={(e) => { setName(e.target.value); setSlug(autoSlug(e.target.value)); }} /></label>
           <label>Identificador<input required pattern="[a-z0-9\-]{3,63}" value={slug} onChange={(e) => setSlug(e.target.value)} /><small className="metric-label">Letras minúsculas, números e hífen.</small></label>
-          <label>Plano<select required value={planId} onChange={(e) => setPlanId(e.target.value)}>{plans.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+          <label>Plano<select required value={planId} onChange={(e) => setPlanId(e.target.value)}>{!plans.length && <option value="">Carregando…</option>}{plans.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
           <label>E-mail do administrador<input type="email" required value={adminEmail} onChange={(e) => setAdminEmail(e.target.value)} /></label>
           <FormError msg={s.error} />
           <div className="form-actions"><button type="button" className="btn" onClick={onClose}>Cancelar</button><button className="btn primary" disabled={s.busy}>Criar e gerar convite</button></div>

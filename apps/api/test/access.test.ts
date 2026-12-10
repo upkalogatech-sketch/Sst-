@@ -100,3 +100,15 @@ describe('revogação e escopos', () => {
     assert.equal((await call(EMAIL.ana, 'POST', `/members/${me.user.id}/revoke`, ALFA)).statusCode, 422);
   });
 });
+
+describe('aceite com outra sessão aberta', () => {
+  it('conta nova recebe a própria sessão, não herda a de quem estava logado', async () => {
+    const email = `${uniq('n')}@x.test`;
+    const { token } = (await call(EMAIL.ana, 'POST', '/invitations', ALFA, { email, role: 'client_viewer', companyIds: [CONSTRUTORA] })).json();
+    const asAna = (await app.inject({ method: 'POST', url: '/auth/dev-login', payload: { email: EMAIL.ana } })).json().token;
+    const r = await accept(token, { name: 'Pessoa Nova', password: 'senha-forte-123' }, asAna);
+    assert.equal(r.statusCode, 200);
+    const me = await app.inject({ method: 'GET', url: '/me', headers: { authorization: `Bearer ${r.json().token}` } });
+    assert.equal(me.json().user.email, email);
+  });
+});

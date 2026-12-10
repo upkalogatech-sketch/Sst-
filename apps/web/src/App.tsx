@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, hasToken, ROLE_LABEL, setToken, type Me, type Membership, type Role } from './api';
+import { api, DEMO, hasToken, ROLE_LABEL, setToken, type Me, type Membership, type Role } from './api';
 import { AcceptInvite, Login } from './pages/Auth';
 import { Members } from './pages/Members';
 import { PlatformAudit, PlatformPlans, PlatformTenants } from './pages/Platform';
@@ -41,26 +41,45 @@ const MODULES: Mod[] = [
 
 // ------------------------------------------------------------------ app
 export default function App() {
-  const invite = location.pathname.match(/^\/convite\/([A-Za-z0-9_-]{20,100})$/)?.[1];
+  const readInvite = () => location.pathname.match(/^\/convite\/([A-Za-z0-9_-]{20,100})$/)?.[1]
+    ?? location.hash.match(/^#convite-([a-z0-9]{20,100})$/)?.[1];
+  const [invite, setInvite] = useState(readInvite);
+  useEffect(() => {
+    const on = () => { setInvite(readInvite()); setInviteDone(false); };
+    addEventListener('hashchange', on); return () => removeEventListener('hashchange', on);
+  }, []);
   const [me, setMe] = useState<Me | null>(null);
   const [authed, setAuthed] = useState(hasToken());
   const [inviteDone, setInviteDone] = useState(false);
 
+  const [reloadMe, setReloadMe] = useState(0);
   useEffect(() => {
     if (!authed) return;
     api<Me>('/me').then(setMe).catch(() => { setToken(null); setAuthed(false); });
-  }, [authed]);
+  }, [authed, reloadMe]);
 
   const logout = async () => {
     await api('/auth/logout', { method: 'POST' }).catch(() => {});
     setToken(null); setMe(null); setAuthed(false);
   };
 
+  const page = (() => {
   if (invite && !inviteDone)
-    return <AcceptInvite token={invite} onDone={() => { history.replaceState(null, '', '/'); setInviteDone(true); setMe(null); setAuthed(hasToken()); }} />;
+    return <AcceptInvite token={invite} onDone={() => { history.replaceState(null, '', location.pathname.startsWith('/convite/') ? '/' : location.pathname); setInviteDone(true); setMe(null); setAuthed(hasToken()); setReloadMe((n) => n + 1); }} />;
   if (!authed) return <Login onLogin={() => setAuthed(true)} />;
   if (!me) return <div className="state" role="status">Carregando…</div>;
   return <Shell me={me} onLogout={logout} key={me.user.id + me.memberships.length} />;
+  })();
+  return DEMO ? <><DemoBanner />{page}</> : page;
+}
+
+function DemoBanner() {
+  return (
+    <div className="demo-banner" role="note">
+      <strong>Demonstração.</strong> Dados fictícios guardados só nesta aba e apagados ao recarregar. Sem servidor:
+      as regras de acesso são simuladas no navegador e não protegem nada.
+    </div>
+  );
 }
 
 function Shell({ me, onLogout }: { me: Me; onLogout: () => void }) {
