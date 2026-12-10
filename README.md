@@ -15,8 +15,9 @@ Nada aqui está pronto para produção.
 Requisitos: Node 22+, PostgreSQL 16.
 ```bash
 npm install
-ADMIN_URL=postgres://postgres@localhost:5432/postgres npm run db:up   # cria papéis, banco e aplica migrações
-npm run db:seed
+ADMIN_URL=postgres://postgres@localhost:5432/postgres npm run db:reset  # recria banco, migrações e seed
+# usuários demo: ana@alfa.test, bruno@beta.test, carla@metalurgica.test, admin@prospecta.test
+# senha de todos (fictícia): demo-senha-123
 cp .env.example .env    # preencha SESSION_SECRET; ENABLE_DEV_LOGIN=true só em dev
 DATABASE_URL=postgres://prospecta_app:dev-app@localhost:5432/prospecta \
 SESSION_SECRET=$(openssl rand -hex 32) ENABLE_DEV_LOGIN=true npm run dev:api
@@ -26,41 +27,53 @@ npm test                # testes de isolamento (precisa do banco com seed)
 Rollback da última migração: `npm run db:down` (destrutivo — faça backup).
 
 ## Modelo de segurança
-- **Papéis do Postgres:** `prospecta_owner` é dono das tabelas e só roda migrações. `prospecta_app` é o usuário da API, sem BYPASSRLS e sem posse das tabelas. `prospecta_rls` (NOLOGIN, BYPASSRLS) só é dono das funções auxiliares de autorização e só lê as tabelas de acesso.
-- **RLS com FORCE** em todas as tabelas. A API define `app.user_id` e `app.tenant_id` por transação (`set_config(..., true)`), depois de validar o token.
-- **O header `X-Tenant-Id` é só uma escolha.** O servidor confere a membership na API e de novo nas políticas do banco. Um tenant forjado não retorna nenhuma linha.
-- **FKs compostas** `(tenant_id, company_id, …)` impedem vínculos entre tenants.
-- Usuários de empresa cliente veem só as empresas que estão em `user_company_scopes`.
-- O **superadmin não tem acesso padrão** aos dados das consultorias.
-- Cadastros sensíveis geram registro em `audit_logs`, que aceita só inserção e não guarda dados sensíveis.
+- **Papéis do Postgres:**
+  - `prospecta_owner` é dono das tabelas e só roda migrações.
+  - `prospecta_app` é o usuário da API, sem BYPASSRLS e sem posse das tabelas.
+  - `prospecta_rls` (NOLOGIN, BYPASSRLS) só é dono das funções de autorização e das operações transacionais. Cada uma tem `search_path` fixo e só as permissões de que precisa.
+- **RLS com FORCE** em todas as tabelas. A API define `app.user_id` e `app.tenant_id` por transação, depois de validar a sessão.
+- **O header `X-Tenant-Id` é só uma escolha.** A membership é conferida na API e de novo nas políticas do banco.
+- **FKs compostas** `(tenant_id, …)` impedem vínculos entre consultorias.
+- **Sessões no servidor:** o token carrega o id da sessão. Logout e revogação valem na hora.
+- **Senhas:** scrypt, com limite de tentativas por e-mail e IP, e mesma resposta quando o e-mail não existe.
+- **Convites:**
+  - só o hash do token fica no banco, e cada convite vale 7 dias e uma única vez;
+  - a tela de aceite não mostra o e-mail completo;
+  - se o e-mail já tem conta, o dono precisa estar logado para aceitar, e o convite não troca a senha dele.
+- **Superadmin:** vê cadastro e contagens das consultorias, mas **não** os dados de domínio.
+- **Limites de plano:** verificados por trigger, com `FOR UPDATE` na assinatura, para valer também sob concorrência.
+- **Assinatura suspensa:** bloqueia novos cadastros, mas mantém leitura.
+- **Consultoria suspensa:** perde o acesso.
+- **Estoque de EPI:** só muda por funções com trava de linha. CA vencido bloqueia a entrega. A entrega guarda uma cópia do CA vigente e o hash da evidência. **Entregar EPI não gera S-2240.**
+- **Auditoria:** a tabela aceita só inserção e guarda o id do registro, sem dados sensíveis.
 
-## Matriz de permissões (atual)
-| Permissão | tenant_admin | tenant_professional | client_admin | client_viewer |
-|---|:-:|:-:|:-:|:-:|
-| Ver empresas | ✔ | ✔ | só do escopo | só do escopo |
-| Criar empresas | ✔ | | | |
-| Ver funcionários | ✔ | ✔ | só do escopo | só do escopo |
-| Criar funcionários | ✔ | ✔ | só do escopo | |
-| Ver membros | ✔ | | | |
+## Matriz de permissões
+| Permissão | tenant_admin | tenant_professional | client_admin | client_viewer | superadmin |
+|---|:-:|:-:|:-:|:-:|:-:|
+| Ver empresas, funcionários, estoque e entregas de EPI | ✔ | ✔ | só do escopo | só do escopo | ✘ |
+| Criar empresas | ✔ | | | | ✘ |
+| Criar funcionários | ✔ | ✔ | só do escopo | | ✘ |
+| Catálogo de EPI (CA) | ✔ | ✔ | | | ✘ |
+| Entrada de estoque, entregas e devoluções | ✔ | ✔ | só do escopo | | ✘ |
+| Convites, revogação e escopos | ✔ | | | | só o admin inicial (onboarding) |
+| Uso do plano | ✔ | | | | ✔ (contagens) |
+| Consultorias, planos e auditoria da plataforma | | | | | ✔ |
 
-## Testes executados
-`npm test`: **16 de 16 passam**, contra o PostgreSQL 16 real com o seed. Cobrem:
-- token ausente ou adulterado;
-- manipulação do `X-Tenant-Id`;
-- tenant inexistente;
-- acesso direto por ID de outro tenant ou de outro cliente;
-- criação cruzada entre tenants;
-- `tenant_id` enviado no corpo da requisição;
-- escopo do cliente;
-- superadmin sem acesso aos dados.
+## Testes
+| Comando | O que cobre | Resultado |
+|---|---|---|
+| `npm test` | 46 testes da API contra PostgreSQL 16 real: isolamento entre tenants e clientes, sessões, convites, revogação, escopos, EPI (com concorrência), limites (com concorrência), suspensão, superadmin | **46 de 46 passam**; também passam rodando de novo sobre o mesmo banco |
+| `node scripts/e2e.cjs [pasta]` | Navegador (Playwright), desktop e mobile: login, entrega de EPI com assinatura, convite e aceite, revogação, onboarding pelo superadmin, mobile sem rolagem horizontal | **Todos os fluxos passam**, sem erros no console; 4 de 4 execuções seguidas |
 
-O frontend foi verificado com Playwright em desktop e mobile, sem erros no console (ver `docs/screenshots`). Ainda não há testes E2E automatizados.
+O E2E precisa da API (com `ENABLE_DEV_LOGIN=true`) e do frontend rodando, depois de `npm run db:reset`. As screenshots ficam em `docs/screenshots`.
 
 ## Pendências (roadmap)
-1. **Autenticação real** (OIDC/MFA). Hoje existe só `/auth/dev-login`, bloqueado quando `NODE_ENV=production`.
-2. Convites, revogação, gestão de escopos e acesso de suporte temporário e auditado.
-3. Módulos marcados como **"Em breve"** na interface: unidades, EPI/estoque, PGR, medicina, treinamentos, documentos, CIPA, inspeções, relatórios e eSocial. Nenhum deles tem fluxo ainda.
-4. Painel do superadmin: consultorias, planos, faturamento e auditoria.
-5. Cobrança: provedor a definir, webhooks idempotentes e limites de plano verificados sob concorrência. Os planos do seed são rascunhos sem preço.
-6. eSocial: XSD, assinatura, certificados e filas. Sem transmissão real ou simulada.
-7. Isolamento por tenant em storage, filas e cache, junto com a criptografia de dados clínicos.
+1. **Login corporativo e MFA:** OIDC (Google/Microsoft) e segundo fator. Hoje o login é por e-mail e senha.
+2. **Recuperação de senha** e **envio de convites por e-mail:** precisa de um provedor de e-mail. Hoje o admin copia o link do convite.
+3. **Acesso de suporte** do superadmin a uma consultoria: temporário, autorizado e auditado.
+4. **Arquivos:** storage isolado por tenant para a imagem da assinatura e a ficha em papel. Hoje só o hash da evidência é guardado.
+5. **Limitador de login distribuído** (Redis ou banco), para rodar com mais de uma instância.
+6. **Cobrança:** provedor a definir, com webhooks idempotentes. O item "Cobrança" do painel aparece como "Em breve".
+7. **Consulta automática do CA** no Ministério do Trabalho.
+8. **Módulos "Em breve":** unidades, PGR, medicina, treinamentos, documentos, CIPA, inspeções, relatórios e eSocial.
+9. **Criptografia em repouso** de dados clínicos, quando o módulo de medicina existir.

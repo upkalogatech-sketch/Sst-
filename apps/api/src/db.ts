@@ -4,7 +4,11 @@ export type Ctx = { userId: string; tenantId?: string };
 export type Tx = pg.PoolClient;
 
 export function createPool(url: string) {
-  return new pg.Pool({ connectionString: url, max: 10 });
+  const pool = new pg.Pool({ connectionString: url, max: 10 });
+  // Conexão ociosa derrubada pelo banco (reinício, failover) não pode
+  // derrubar a API: o pool descarta o cliente e abre outro quando precisar.
+  pool.on('error', (err) => console.error('conexão ociosa do banco perdida:', err.message));
+  return pool;
 }
 
 /**

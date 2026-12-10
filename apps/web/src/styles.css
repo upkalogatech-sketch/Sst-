@@ -70,10 +70,61 @@ th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: upp
   .layout, .layout.collapsed { grid-template-columns: minmax(0, 1fr); }
   .user-name { display: none; }
   aside { position: fixed; inset: 0 auto 0 0; width: 260px; z-index: 10; transform: translateX(-100%); transition: transform .2s; }
-  aside.open { transform: none; box-shadow: 0 0 0 100vmax #0006; }
+  aside.open { transform: none; }
   .menu-btn { display: inline-block; }
   .collapse-btn { display: none; }
   .collapsed .brand-text, .collapsed .nav-label, .collapsed .nav-tag, .collapsed .nav-section { display: initial; }
   main article { padding: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* ---------- componentes da etapa 2 ---------- */
+.skip { position: absolute; left: -999px; top: 8px; z-index: 50; background: #fff; padding: 8px 12px; border-radius: 8px; }
+.skip:focus { left: 8px; }
+article:focus { outline: none; }
+.ctx-role { color: var(--muted); font-weight: 500; }
+.page-head { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+.page-head .actions { display: flex; gap: 8px; }
+.card-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; flex-wrap: wrap; }
+.card-head h3 { margin: 0; }
+.btn.small { padding: 4px 10px; font-size: 13px; }
+.btn.ghost { border-color: transparent; background: transparent; }
+.btn.danger { color: var(--danger); border-color: #f4c7c3; }
+.btn.danger-solid { background: var(--danger); border-color: var(--danger); color: #fff; font-weight: 600; }
+.row-actions { white-space: nowrap; text-align: right; }
+.row-actions .btn + .btn { margin-left: 6px; }
+.pill.info { background: #e8f0fd; color: #1849a9; }
+.tabs { display: inline-flex; gap: 4px; background: #e6ecf4; padding: 4px; border-radius: 10px; margin-bottom: 14px; }
+.toolbar .tabs { margin-bottom: 0; }
+.tabs button { border: 0; background: transparent; padding: 7px 14px; border-radius: 7px; cursor: pointer; color: var(--muted); font-weight: 600; }
+.tabs button.on { background: #fff; color: var(--text); box-shadow: 0 1px 3px #0001; }
+.modal-bg { position: fixed; inset: 0; background: #0c1e3880; display: grid; place-items: center; padding: 16px; z-index: 30; }
+.modal { width: min(520px, 100%); max-height: calc(100vh - 32px); overflow: auto; }
+.modal:has(.form.wide) { width: min(680px, 100%); }
+.modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.modal-head h2 { margin: 0; font-size: 18px; }
+.form { max-width: none; }
+.form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+.form-error { color: var(--danger); margin: 0; font-weight: 600; }
+.checks { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: grid; gap: 6px; max-height: 220px; overflow: auto; }
+.checks legend { font-weight: 600; padding: 0 4px; }
+.check { display: flex !important; gap: 8px; align-items: center; font-weight: 500 !important; }
+.check input { width: 18px; height: 18px; }
+.pick-list { display: grid; gap: 6px; max-height: 260px; overflow: auto; }
+.pick { text-align: left; border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 8px 12px; cursor: pointer; display: grid; }
+.pick:hover { border-color: var(--blue); }
+.pick small { color: var(--muted); }
+.picked { display: flex; justify-content: space-between; align-items: center; background: #f3f6fa; border-radius: 8px; padding: 8px 12px; }
+.sigpad { width: 100%; height: 180px; border: 2px dashed #b6c3d6; border-radius: 10px; background: #fff; touch-action: none; cursor: crosshair; display: block; margin-bottom: 6px; }
+.demo-box { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 12px; }
+.demo-box summary { cursor: pointer; color: var(--muted); font-weight: 600; }
+.plan-line { color: var(--muted); margin: -6px 0 16px; }
+.scrim { display: none; }
+code { background: #eef2f7; padding: 1px 5px; border-radius: 5px; font-size: 12.5px; }
+@media (max-width: 860px) {
+  .scrim { display: block; position: fixed; inset: 0; background: #0006; z-index: 9; }
+  aside.open { box-shadow: none; }
+  .ctx-role { display: none; }
+  .row-actions { text-align: left; }
+}

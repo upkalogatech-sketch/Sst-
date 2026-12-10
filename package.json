@@ -13,6 +13,6 @@
     "dev:web": "npm -w apps/web run dev",
     "build": "npm -w apps/api run build && npm -w apps/web run build",
     "test": "npm -w apps/api test",
-    "db:reset": "psql ${ADMIN_URL:-postgres://postgres@localhost:5432/postgres} -qc 'DROP DATABASE IF EXISTS prospecta' && bash scripts/db.sh up && bash scripts/db.sh seed"
+    "db:reset": "psql ${ADMIN_URL:-postgres://postgres@localhost:5432/postgres} -qc 'DROP DATABASE IF EXISTS prospecta WITH (FORCE)' && bash scripts/db.sh up && bash scripts/db.sh seed"
   }
 }
