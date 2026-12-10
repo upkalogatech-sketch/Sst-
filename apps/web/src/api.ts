@@ -57,6 +57,12 @@ const MESSAGES: Record<string, string> = {
   conflict: 'Registro duplicado.',
   invalid_input: 'Verifique os dados informados.',
   invalid_reference: 'Referência inválida.',
+  pgr_locked: 'Esta versão do PGR está publicada e não pode ser alterada. Inicie uma revisão.',
+  pgr_draft_exists: 'Já existe um rascunho do PGR para esta empresa.',
+  pgr_not_found: 'PGR não encontrado.',
+  pgr_responsible_required: 'Informe o responsável técnico em “Dados do documento” antes de publicar.',
+  pgr_empty: 'Inclua ao menos um risco no inventário antes de publicar.',
+  pgr_action_required: 'Todo risco alto ou crítico precisa de ao menos uma medida no plano de ação.',
 };
 export const errorMessage = (e: unknown) =>
   e instanceof ApiError ? MESSAGES[e.code] ?? 'Não foi possível concluir. Tente novamente.' : 'Falha de conexão.';

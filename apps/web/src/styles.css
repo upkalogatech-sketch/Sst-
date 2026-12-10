@@ -130,3 +130,25 @@ code { background: #eef2f7; padding: 1px 5px; border-radius: 5px; font-size: 12.
 }
 .demo-banner { background: #fff1e5; color: #7a3d06; border-bottom: 1px solid #fed7aa; padding: 8px 16px; font-size: 13px; text-align: center; position: relative; z-index: 20; }
 .demo-banner + .login { min-height: calc(100vh - 38px); }
+
+/* ---- PGR */
+textarea { font: inherit; color: inherit; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: #fff; resize: vertical; }
+.pill.danger { background: #fde8e7; color: var(--danger); }
+.form.two-col { grid-template-columns: 1fr 1fr; }
+.form.two-col .full { grid-column: 1 / -1; }
+.card-head .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.card-head h3 .pill { margin-left: 6px; vertical-align: middle; }
+.doc-meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin: 8px 0; }
+.doc-meta dt { color: var(--muted); font-size: 12px; }
+.doc-meta dd { margin: 0; font-weight: 600; }
+.scope-note { white-space: pre-wrap; margin: 6px 0; }
+.matrix th, .matrix td { text-align: center; }
+.matrix td.cell { font-weight: 750; font-size: 16px; min-width: 64px; height: 48px; }
+.matrix td.baixo { background: #e7f6ec; } .matrix td.moderado { background: #fdf6d8; }
+.matrix td.alto { background: #fde3c8; } .matrix td.critico { background: #f9cfcb; }
+@media (max-width: 860px) { .form.two-col { grid-template-columns: 1fr; } }
+@media print {
+  aside, header.top, .no-print, .skip, .demo-banner, .scrim { display: none !important; }
+  .layout { display: block; } body { background: #fff; }
+  .card { box-shadow: none; break-inside: avoid; }
+}

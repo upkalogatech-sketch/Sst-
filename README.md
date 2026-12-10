@@ -53,6 +53,7 @@ Serve para mostrar o produto. Não substitui a API.
 - **Assinatura suspensa:** bloqueia novos cadastros, mas mantém leitura.
 - **Consultoria suspensa:** perde o acesso.
 - **Estoque de EPI:** só muda por funções com trava de linha. CA vencido bloqueia a entrega. A entrega guarda uma cópia do CA vigente e o hash da evidência. **Entregar EPI não gera S-2240.**
+- **PGR (NR-1):** inventário de riscos por empresa, incluindo fatores psicossociais, matriz 5×5 e plano de ação. Só existe um rascunho por empresa. A versão publicada fica congelada por triggers no banco; para mudar, abre-se uma nova versão, que copia o inventário e as ações abertas. Na versão vigente só a situação das ações muda. Para publicar, é preciso responsável técnico, ao menos um risco e uma medida para cada risco alto ou crítico. Clientes veem só versões publicadas das empresas do seu escopo.
 - **Auditoria:** a tabela aceita só inserção e guarda o id do registro, sem dados sensíveis.
 
 ## Matriz de permissões
@@ -64,13 +65,16 @@ Serve para mostrar o produto. Não substitui a API.
 | Catálogo de EPI (CA) | ✔ | ✔ | | | ✘ |
 | Entrada de estoque, entregas e devoluções | ✔ | ✔ | só do escopo | | ✘ |
 | Convites, revogação e escopos | ✔ | | | | só o admin inicial (onboarding) |
+| PGR: ver versões publicadas | ✔ | ✔ | só do escopo | só do escopo | ✘ |
+| PGR: rascunhos, inventário, publicação e acompanhamento das ações | ✔ | ✔ | | | ✘ |
 | Uso do plano | ✔ | | | | ✔ (contagens) |
 | Consultorias, planos e auditoria da plataforma | | | | | ✔ |
 
 ## Testes
 | Comando | O que cobre | Resultado |
 |---|---|---|
-| `npm test` | 47 testes da API contra PostgreSQL 16 real: isolamento entre tenants e clientes, sessões, convites, revogação, escopos, EPI (com concorrência), limites (com concorrência), suspensão, superadmin | **47 de 47 passam**; também passam rodando de novo sobre o mesmo banco |
+| `npm test` | 55 testes da API contra PostgreSQL 16 real: isolamento entre tenants e clientes, sessões, convites, revogação, escopos, EPI (com concorrência), PGR (matriz, publicação, imutabilidade, versões, rascunho único com concorrência, acesso), limites (com concorrência), suspensão, superadmin | **55 de 55 passam**, 3 execuções seguidas. Depois de muitas execuções, a consultoria de teste chega ao limite de 5 usuários do plano: rode `npm run db:reset` |
+| `node scripts/e2e-pgr.cjs <pasta> [url] [demo]` | Navegador: rascunho do PGR, risco psicossocial crítico, bloqueios de publicação, plano de ação, publicação, matriz, visão da cliente e celular | Passa no modo real e no modo demonstração, sem erros no console |
 | `node scripts/e2e.cjs [pasta]` | Navegador (Playwright), desktop e mobile: login, entrega de EPI com assinatura, convite e aceite, revogação, onboarding pelo superadmin, mobile sem rolagem horizontal | **Todos os fluxos passam**, sem erros no console; 4 de 4 execuções seguidas |
 
 O E2E precisa da API (com `ENABLE_DEV_LOGIN=true`) e do frontend rodando, depois de `npm run db:reset`. As screenshots ficam em `docs/screenshots`.
@@ -83,5 +87,6 @@ O E2E precisa da API (com `ENABLE_DEV_LOGIN=true`) e do frontend rodando, depois
 5. **Limitador de login distribuído** (Redis ou banco), para rodar com mais de uma instância.
 6. **Cobrança:** provedor a definir, com webhooks idempotentes. O item "Cobrança" do painel aparece como "Em breve".
 7. **Consulta automática do CA** no Ministério do Trabalho.
-8. **Módulos "Em breve":** unidades, PGR, medicina, treinamentos, documentos, CIPA, inspeções, relatórios e eSocial.
-9. **Criptografia em repouso** de dados clínicos, quando o módulo de medicina existir.
+8. **PGR, próximos passos:** exportar em PDF com layout de documento, anexar evidências das avaliações, ligar riscos a funções e trabalhadores, ajustar ao modelo de PGR da consultoria e liberar o módulo conforme o plano contratado.
+9. **Módulos "Em breve":** unidades, medicina, treinamentos, documentos, CIPA, inspeções, relatórios e eSocial.
+10. **Criptografia em repouso** de dados clínicos, quando o módulo de medicina existir.

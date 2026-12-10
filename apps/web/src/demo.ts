@@ -55,10 +55,39 @@ const db = {
   invites: [] as R[],
   sessions: new Map<string, string>(),
   audit: [] as R[],
+  pgrDocs: [] as R[],
+  pgrHazards: [] as R[],
+  pgrActions: [] as R[],
 };
 for (let i = 1; i <= 12; i++) db.workers.push({ tenant_id: A, company_id: 'c-met', id: uid(), name: `Trabalhador Fictício ${i}`, job_title: 'Operador', status: 'active' });
 for (let i = 1; i <= 5; i++) db.workers.push({ tenant_id: A, company_id: 'c-sol', id: uid(), name: `Pedreiro Fictício ${i}`, job_title: 'Pedreiro', status: 'active' });
 for (let i = 1; i <= 7; i++) db.workers.push({ tenant_id: B, company_id: 'c-log', id: uid(), name: `Conferente Fictício ${i}`, job_title: 'Conferente', status: 'active' });
+
+// PGR fictício publicado para a Metalúrgica (dados de exemplo, não reais).
+{
+  const d = { tenant_id: A, company_id: 'c-met', id: 'pgr-met-1', version: 1, status: 'published', responsible: 'Eng. de Segurança Fictício — registro 000000',
+    scope_note: 'Abrange todos os setores da unidade Matriz. Riscos psicossociais avaliados por questionário anônimo e rodas de conversa com os trabalhadores.',
+    created_by: 'u-ana', created_at: now(), published_at: now(), published_by: 'u-ana' };
+  db.pgrDocs.push(d);
+  const H = (sector: string, activity: string, category: string, hazard: string, source: string, possible_damage: string, exposed_count: number, existing_controls: string, assessment_method: string, probability: number, severity: number) => {
+    const h = { tenant_id: A, pgr_id: d.id, id: uid(), sector, activity, category, hazard, source, possible_damage, exposed_count, existing_controls, assessment_method, probability, severity };
+    db.pgrHazards.push(h); return h.id;
+  };
+  const Ac = (hazard_id: string, measure: string, control_type: string, responsible: string, due: number, status = 'planejada') =>
+    db.pgrActions.push({ tenant_id: A, hazard_id, id: uid(), measure, control_type, responsible, due_date: day(due), status, completed_at: status === 'concluida' ? day(-5) : null, created_at: now() });
+  const h1 = H('Produção', 'Operador de prensa', 'fisico', 'Ruído contínuo acima do nível de ação', 'Prensas e esmerilhadeiras', 'Perda auditiva induzida por ruído', 12, 'Protetor auricular plug', 'Dosimetria', 4, 4);
+  Ac(h1, 'Enclausurar as prensas e instalar atenuadores', 'engenharia', 'Manutenção', 90);
+  Ac(h1, 'Programa de conservação auditiva com audiometrias', 'administrativa', 'SESMT', -3);
+  const h2 = H('Produção', 'Operador de linha', 'psicossocial', 'Metas excessivas ou inatingíveis', 'Organização do trabalho', 'Estresse, ansiedade, esgotamento', 12, 'Nenhum', 'Questionário anônimo e rodas de conversa', 4, 4);
+  Ac(h2, 'Revisar metas com participação dos trabalhadores', 'administrativa', 'Gerência de produção', 30, 'em_andamento');
+  const h3 = H('Administrativo', 'Atendimento a fornecedores', 'psicossocial', 'Falta de clareza de papéis e responsabilidades', 'Gestão', 'Estresse, conflitos', 4, 'Reuniões semanais', 'Entrevistas', 3, 2);
+  Ac(h3, 'Descrever funções e divulgar fluxos', 'administrativa', 'RH', 60);
+  const h4 = H('Expedição', 'Auxiliar de carga', 'ergonomico', 'Levantamento manual de peso', 'Movimentação de caixas', 'Lombalgia, lesões musculoesqueléticas', 5, 'Treinamento de postura', 'Avaliação ergonômica preliminar', 3, 3);
+  Ac(h4, 'Adquirir carrinho hidráulico', 'engenharia', 'Compras', 45, 'concluida');
+  H('Produção', 'Soldador', 'quimico', 'Fumos metálicos de solda', 'Solda MIG', 'Irritação respiratória, siderose', 3, 'Exaustão local, respirador PFF2', 'Avaliação qualitativa', 2, 3);
+  const h6 = H('Manutenção', 'Mecânico', 'acidente', 'Partes móveis sem proteção', 'Correias de transmissão', 'Amputação, esmagamento', 2, 'Bloqueio e etiquetagem', 'Inspeção', 3, 5);
+  Ac(h6, 'Instalar proteções fixas nas correias (NR-12)', 'engenharia', 'Manutenção', 15);
+}
 
 class E extends Error { constructor(public status: number, public code: string) { super(code); } }
 const fail = (s: number, c: string): never => { throw new E(s, c); };
@@ -251,6 +280,96 @@ function route(method: string, path: string, q: URLSearchParams, b: R, token: st
     d!.returned_qty += b.quantity; d!.returned_at = now();
     if (b.restock) db.stock.find((x) => x.tenant_id === t && x.company_id === d!.company_id && x.item_id === d!.item_id)!.quantity += b.quantity;
     return { ok: true };
+  }
+
+  // ---- PGR (espelha as regras da migração 005)
+  const levelOf = (p: number, s: number) => { const x = p * s; return x <= 4 ? 'baixo' : x <= 9 ? 'moderado' : x <= 16 ? 'alto' : 'critico'; };
+  const hz = (h: R): R => ({ ...h, risk_score: h.probability * h.severity, risk_level: levelOf(h.probability, h.severity) });
+  const openA = (a: R) => ['planejada', 'em_andamento'].includes(a.status);
+  const act = (a: R): R => ({ ...a, overdue: openA(a) && !!a.due_date && a.due_date < today() });
+  const visDoc = (me: string, t: string, r: string, d?: R) => !!d && d.tenant_id === t && sees(me, t, d.company_id) && (d.status !== 'draft' || STAFF.includes(r));
+  const docOf = (me: string, t: string, r: string, id: string) => { const d = db.pgrDocs.find((x) => x.id === id); return visDoc(me, t, r, d) ? d! : fail(404, 'pgr_not_found'); };
+  const hazOf = (me: string, t: string, r: string, id: string) => { const h = db.pgrHazards.find((x) => x.tenant_id === t && x.id === id) ?? fail(404, 'pgr_not_found'); return { h, d: docOf(me, t, r, h.pgr_id) }; };
+  const draftOnly = (d: R) => { if (d.status !== 'draft') fail(409, 'pgr_locked'); };
+  const hazardFields = (b: R) => ({ sector: b.sector, activity: b.activity ?? null, category: b.category, hazard: b.hazard, source: b.source ?? null,
+    possible_damage: b.possibleDamage, exposed_count: b.exposedCount ?? null, existing_controls: b.existingControls ?? null,
+    assessment_method: b.assessmentMethod ?? null, probability: +b.probability, severity: +b.severity });
+  if (path === '/pgr' && method === 'GET') {
+    const { me, t, r } = ten(); const c = q.get('companyId');
+    return { items: db.pgrDocs.filter((d) => visDoc(me, t, r, d) && (!c || d.company_id === c)).sort((a, z) => z.version - a.version).map((d) => {
+      const hs = db.pgrHazards.filter((h) => h.pgr_id === d.id).map(hz); const ids = new Set(hs.map((h) => h.id));
+      const as = db.pgrActions.filter((a) => ids.has(a.hazard_id)).map(act);
+      return { ...d, company: db.companies.find((x) => x.id === d.company_id)!.name, hazards: hs.length,
+        high_risks: hs.filter((h) => ['alto', 'critico'].includes(h.risk_level)).length, psychosocial: hs.filter((h) => h.category === 'psicossocial').length,
+        open_actions: as.filter(openA).length, overdue_actions: as.filter((a) => a.overdue).length };
+    }) };
+  }
+  if (path === '/pgr' && method === 'POST') {
+    const { me, t } = ten(...STAFF);
+    if (!db.companies.some((c) => c.tenant_id === t && c.id === b.companyId)) fail(403, 'forbidden');
+    const mine = db.pgrDocs.filter((d) => d.tenant_id === t && d.company_id === b.companyId);
+    if (mine.some((d) => d.status === 'draft')) fail(409, 'pgr_draft_exists');
+    const src = mine.find((d) => d.status === 'published');
+    const d = { tenant_id: t, company_id: b.companyId, id: uid(), version: Math.max(0, ...mine.map((x) => x.version)) + 1, status: 'draft',
+      responsible: src?.responsible ?? null, scope_note: src?.scope_note ?? null, created_by: me, created_at: now(), published_at: null, published_by: null };
+    db.pgrDocs.push(d);
+    if (src) for (const h of db.pgrHazards.filter((x) => x.pgr_id === src.id)) {
+      const nh = { ...h, id: uid(), pgr_id: d.id }; db.pgrHazards.push(nh);
+      for (const a of db.pgrActions.filter((x) => x.hazard_id === h.id && openA(x))) db.pgrActions.push({ ...a, id: uid(), hazard_id: nh.id });
+    }
+    log(t, me, 'pgr.new_version', d.id); return { id: d.id };
+  }
+  if ((m = M(/^\/pgr\/([^/]+)\/publish$/))) {
+    const { me, t, r } = ten(...STAFF); const d = docOf(me, t, r, m[1]); draftOnly(d);
+    if (!d.responsible?.trim()) fail(422, 'pgr_responsible_required');
+    const hs = db.pgrHazards.filter((h) => h.pgr_id === d.id).map(hz);
+    if (!hs.length) fail(422, 'pgr_empty');
+    if (hs.some((h) => ['alto', 'critico'].includes(h.risk_level) && !db.pgrActions.some((a) => a.hazard_id === h.id && a.status !== 'cancelada'))) fail(422, 'pgr_action_required');
+    for (const o of db.pgrDocs) if (o.tenant_id === t && o.company_id === d.company_id && o.status === 'published') o.status = 'superseded';
+    Object.assign(d, { status: 'published', published_at: now(), published_by: me }); log(t, me, 'pgr.publish', d.id); return { ok: true };
+  }
+  if ((m = M(/^\/pgr\/([^/]+)\/hazards$/))) {
+    const { me, t, r } = ten(...STAFF); const d = docOf(me, t, r, m[1]); draftOnly(d);
+    const h = { tenant_id: t, pgr_id: d.id, id: uid(), ...hazardFields(b) }; db.pgrHazards.push(h); const x = hz(h);
+    return { id: x.id, risk_score: x.risk_score, risk_level: x.risk_level };
+  }
+  if ((m = M(/^\/pgr\/hazards\/([^/]+)\/actions$/))) {
+    const { me, t, r } = ten(...STAFF); const { h, d } = hazOf(me, t, r, m[1]); draftOnly(d);
+    const a = { tenant_id: t, hazard_id: h.id, id: uid(), measure: b.measure, control_type: b.controlType, responsible: b.responsible ?? null,
+      due_date: b.dueDate ?? null, status: 'planejada', completed_at: null, created_at: now() };
+    db.pgrActions.push(a); return { id: a.id };
+  }
+  if ((m = M(/^\/pgr\/hazards\/([^/]+)$/))) {
+    const { me, t, r } = ten(...STAFF); const { h, d } = hazOf(me, t, r, m[1]); draftOnly(d);
+    if (method === 'DELETE') { db.pgrHazards = db.pgrHazards.filter((x) => x.id !== h.id); db.pgrActions = db.pgrActions.filter((a) => a.hazard_id !== h.id); return { ok: true }; }
+    Object.assign(h, hazardFields(b)); const x = hz(h); return { id: x.id, risk_score: x.risk_score, risk_level: x.risk_level };
+  }
+  if ((m = M(/^\/pgr\/actions\/([^/]+)$/))) {
+    const { me, t, r } = ten(...STAFF);
+    const a = db.pgrActions.find((x) => x.tenant_id === t && x.id === m![1]) ?? fail(404, 'pgr_not_found');
+    const { d } = hazOf(me, t, r, a.hazard_id);
+    if (method === 'DELETE') { draftOnly(d); db.pgrActions = db.pgrActions.filter((x) => x.id !== a.id); return { ok: true }; }
+    const content = ['measure', 'controlType', 'responsible', 'dueDate'].some((k) => k in b);
+    if (d.status === 'superseded' || (d.status === 'published' && content)) fail(409, 'pgr_locked');
+    if ('measure' in b) a.measure = b.measure; if ('controlType' in b) a.control_type = b.controlType;
+    if ('responsible' in b) a.responsible = b.responsible; if ('dueDate' in b) a.due_date = b.dueDate;
+    if (b.status) { a.status = b.status; a.completed_at = b.status === 'concluida' ? (a.completed_at ?? today()) : null; log(t, me, `pgr.action_${b.status}`, a.id); }
+    return { ok: true };
+  }
+  if ((m = M(/^\/pgr\/([^/]+)$/))) {
+    const { me, t, r } = method === 'GET' ? ten() : ten(...STAFF);
+    const d = docOf(me, t, r, m[1]);
+    if (method === 'DELETE') {
+      draftOnly(d); const hs = new Set(db.pgrHazards.filter((h) => h.pgr_id === d.id).map((h) => h.id));
+      db.pgrActions = db.pgrActions.filter((a) => !hs.has(a.hazard_id)); db.pgrHazards = db.pgrHazards.filter((h) => h.pgr_id !== d.id);
+      db.pgrDocs = db.pgrDocs.filter((x) => x.id !== d.id); log(t, me, 'pgr.discard_draft', d.id); return { ok: true };
+    }
+    if (method === 'PATCH') { draftOnly(d); if (b.responsible != null) d.responsible = b.responsible; if (b.scopeNote != null) d.scope_note = b.scopeNote; return { ok: true }; }
+    const c = db.companies.find((x) => x.id === d.company_id)!;
+    const hs = db.pgrHazards.filter((h) => h.pgr_id === d.id).map(hz).sort((a, z) => z.risk_score - a.risk_score || a.sector.localeCompare(z.sector));
+    const ids = new Set(hs.map((h) => h.id));
+    return { ...d, company: c.name, cnpj: c.cnpj, published_by: db.users.find((u) => u.id === d.published_by)?.name ?? null, hazards: hs,
+      actions: db.pgrActions.filter((a) => ids.has(a.hazard_id)).map(act).sort((a, z) => (a.due_date ?? '9').localeCompare(z.due_date ?? '9')) };
   }
 
   // ---- plataforma

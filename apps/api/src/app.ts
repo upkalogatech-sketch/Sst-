@@ -4,6 +4,7 @@ import { makeContext, type Config } from './context.js';
 import { accessRoutes } from './routes/access.js';
 import { coreRoutes } from './routes/core.js';
 import { platformRoutes } from './routes/platform.js';
+import { pgrRoutes } from './routes/pgr.js';
 import { ppeRoutes } from './routes/ppe.js';
 
 export type { Config } from './context.js';
@@ -16,6 +17,8 @@ const BUSINESS: Record<string, number> = {
   invalid_quantity: 422, name_and_password_required: 422, company_not_in_tenant: 422,
   invitation_invalid: 404, worker_not_found: 404, item_not_found: 404, delivery_not_found: 404,
   login_required: 401, forbidden: 403,
+  pgr_locked: 409, pgr_draft_exists: 409, pgr_not_found: 404,
+  pgr_responsible_required: 422, pgr_empty: 422, pgr_action_required: 422,
 };
 
 export function buildApp(cfg: Config) {
@@ -38,5 +41,6 @@ export function buildApp(cfg: Config) {
   coreRoutes(app, ctx);
   ppeRoutes(app, ctx);
   platformRoutes(app, ctx);
+  pgrRoutes(app, ctx);
   return app;
 }

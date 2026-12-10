@@ -29,7 +29,7 @@ export async function login(email: string) {
   return tokens.get(email)!;
 }
 
-type Method = 'GET' | 'POST' | 'PUT' | 'PATCH';
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 export async function call(who: string | null, method: Method, url: string, tenant?: string, payload?: object) {
   return app.inject({
     method, url, payload,

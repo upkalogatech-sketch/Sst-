@@ -33,6 +33,8 @@ export const PERMISSIONS = {
   'ppe:read': ALL,
   'ppe:catalog': STAFF,
   'ppe:operate': [...STAFF, 'client_admin'],
+  'pgr:read': ALL,
+  'pgr:write': STAFF,
 } satisfies Record<string, Role[]>;
 export type Permission = keyof typeof PERMISSIONS;
 

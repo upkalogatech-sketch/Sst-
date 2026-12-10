@@ -4,6 +4,7 @@ import { AcceptInvite, Login } from './pages/Auth';
 import { Members } from './pages/Members';
 import { PlatformAudit, PlatformPlans, PlatformTenants } from './pages/Platform';
 import { Ppe } from './pages/Ppe';
+import { Pgr } from './pages/Pgr';
 import { Companies, Dashboard, Workers } from './pages/Tenant';
 
 // ------------------------------------------------------------------ módulos
@@ -24,7 +25,7 @@ const MODULES: Mod[] = [
   { id: 'units', label: 'Unidades', icon: '📍', ready: false, roles: ALL, section: 'Cadastros' },
   { id: 'workers', label: 'Funcionários', icon: '👷', ready: true, roles: ALL, section: 'Cadastros' },
   { id: 'epi', label: 'EPI e estoque', icon: '🦺', ready: true, roles: ALL, section: 'SST' },
-  { id: 'pgr', label: 'Riscos e PGR', icon: '⚠', ready: false, roles: STAFF, section: 'SST' },
+  { id: 'pgr', label: 'Riscos e PGR', icon: '⚠', ready: true, roles: ALL, section: 'SST' },
   { id: 'medicine', label: 'Medicina ocupacional', icon: '✚', ready: false, roles: STAFF, section: 'SST' },
   { id: 'trainings', label: 'Treinamentos', icon: '🎓', ready: false, roles: ALL, section: 'SST' },
   { id: 'documents', label: 'Documentos', icon: '📄', ready: false, roles: ALL, section: 'SST' },
@@ -170,6 +171,7 @@ function TenantPage({ id, m, me }: { id: ModuleId; m: Membership; me: Me }) {
     case 'companies': return <Companies m={m} />;
     case 'workers': return <Workers m={m} />;
     case 'epi': return <Ppe m={m} />;
+    case 'pgr': return <Pgr m={m} />;
     case 'members': return <Members m={m} me={me} />;
     default: return null;
   }
