@@ -1,7 +1,10 @@
 {
   "name": "prospecta-saas",
   "private": true,
-  "workspaces": ["apps/api", "apps/web"],
+  "workspaces": [
+    "apps/api",
+    "apps/web"
+  ],
   "scripts": {
     "db:up": "bash scripts/db.sh up",
     "db:down": "bash scripts/db.sh down",
@@ -9,6 +12,7 @@
     "dev:api": "npm -w apps/api run dev",
     "dev:web": "npm -w apps/web run dev",
     "build": "npm -w apps/api run build && npm -w apps/web run build",
-    "test": "npm -w apps/api test"
+    "test": "npm -w apps/api test",
+    "db:reset": "psql ${ADMIN_URL:-postgres://postgres@localhost:5432/postgres} -qc 'DROP DATABASE IF EXISTS prospecta' && bash scripts/db.sh up && bash scripts/db.sh seed"
   }
 }
